@@ -1,0 +1,78 @@
+name: Build KernelSU-Next Kernel (gta4xlwifi)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Gerekli paketleri kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache cpio curl flex git \
+            kmod libelf-dev libncurses5-dev libssl-dev lz4 \
+            python3 rsync unzip wget zip zstd
+
+      - name: Kernel kaynak kodunu indir
+        run: |
+          git clone --depth=1 -b lineage-23.2 \
+            https://github.com/LineageOS/android_kernel_samsung_universal9611.git kernel
+
+      - name: KernelSU Next (legacy) ekle
+        working-directory: kernel
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
+
+      - name: Defconfig ayarlarini ekle
+        working-directory: kernel
+        run: |
+          DEFCONFIG="arch/arm64/configs/exynos9611-gta4xlwifi_defconfig"
+          echo "CONFIG_KSU=y" >> "$DEFCONFIG"
+          echo "CONFIG_KPROBES=y" >> "$DEFCONFIG"
+          echo "CONFIG_KPROBE_EVENTS=y" >> "$DEFCONFIG"
+          echo "CONFIG_KSU_KPROBE_HOOKS=y" >> "$DEFCONFIG"
+
+      - name: Clang toolchain indir
+        run: |
+          mkdir -p clang
+          curl -LSs "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android14-release/clang-r487747c.tar.gz" | tar -xz -C clang
+          echo "$PWD/clang/bin" >> $GITHUB_PATH
+
+      - name: Kerneli derle
+        working-directory: kernel
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export LLVM=1
+          export LLVM_IAS=1
+          make O=out exynos9611-gta4xlwifi_defconfig
+          make -j$(nproc) O=out \
+            CC=clang \
+            LD=ld.lld \
+            AR=llvm-ar \
+            NM=llvm-nm \
+            OBJCOPY=llvm-objcopy \
+            OBJDUMP=llvm-objdump \
+            STRIP=llvm-strip
+
+      - name: AnyKernel3 ile paketle
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          if [ -f kernel/out/arch/arm64/boot/Image.gz-dtb ]; then
+            cp kernel/out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
+          elif [ -f kernel/out/arch/arm64/boot/Image.gz ]; then
+            cp kernel/out/arch/arm64/boot/Image.gz AnyKernel3/
+          else
+            cp kernel/out/arch/arm64/boot/Image AnyKernel3/
+          fi
+          rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/LICENSE
+          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
+          cd AnyKernel3 && zip -r9 ../gta4xlwifi-KSUN-lineage23.2.zip *
+
+      - name: Artifact olarak yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: gta4xlwifi-KSUN-lineage23.2
+          path: gta4xlwifi-KSUN-lineage23.2.zip
