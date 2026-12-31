@@ -18,7 +18,7 @@ jobs:
       - name: Kernel kaynak kodunu indir
         run: |
           git clone --depth=1 -b lineage-23.2 \
-            https://github.com/LineageOS/android_kernel_samsung_universal9611.git kernel
+            https://github.com/LineageOS/android_kernel_samsung_gta4xl.git kernel
 
       - name: KernelSU Next (legacy) ekle
         working-directory: kernel
@@ -29,6 +29,7 @@ jobs:
         working-directory: kernel
         run: |
           DEFCONFIG="arch/arm64/configs/exynos9611-gta4xlwifi_defconfig"
+          echo "" >> "$DEFCONFIG"
           echo "CONFIG_KSU=y" >> "$DEFCONFIG"
           echo "CONFIG_KPROBES=y" >> "$DEFCONFIG"
           echo "CONFIG_KPROBE_EVENTS=y" >> "$DEFCONFIG"
