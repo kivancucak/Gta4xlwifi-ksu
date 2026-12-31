@@ -25,6 +25,11 @@ jobs:
         run: |
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
 
+      - name: Linux 4.14 poll uyumluluk yamasi
+        working-directory: kernel
+        run: |
+          sed -i 's/__poll_t/unsigned int/g; s/EPOLLIN/POLLIN/g; s/EPOLLRDNORM/POLLRDNORM/g' KernelSU-Next/kernel/policy/uid_policy.c
+
       - name: Defconfig ayarlarini ekle
         working-directory: kernel
         run: |
