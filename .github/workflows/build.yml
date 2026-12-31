@@ -7,6 +7,9 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
+      - name: Repoyu indir (clean boot.img icin)
+        uses: actions/checkout@v4
+
       - name: Gerekli paketleri kur
         run: |
           sudo apt-get update
@@ -63,24 +66,29 @@ jobs:
             OBJDUMP=llvm-objdump \
             STRIP=llvm-strip
 
-      - name: AnyKernel3 ile paketle
+      - name: boot.img ve boot.tar olustur
         run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
-          if [ -f kernel/out/arch/arm64/boot/Image.gz-dtb ]; then
-            cp kernel/out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
-          elif [ -f kernel/out/arch/arm64/boot/Image.gz ]; then
-            cp kernel/out/arch/arm64/boot/Image.gz AnyKernel3/
+          mkdir -p repack && cd repack
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git ak3
+          cp ak3/tools/magiskboot ./magiskboot
+          chmod +x magiskboot
+          cp ../boot.img ./boot.img
+          ./magiskboot unpack boot.img
+          if [ -f ../kernel/out/arch/arm64/boot/Image.gz ]; then
+            cp ../kernel/out/arch/arm64/boot/Image.gz ./kernel
           else
-            cp kernel/out/arch/arm64/boot/Image AnyKernel3/
+            cp ../kernel/out/arch/arm64/boot/Image ./kernel
           fi
-          rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/LICENSE
-          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
-          sed -i 's|BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;|BLOCK=auto;|g' AnyKernel3/anykernel.sh
-          sed -i 's/IS_SLOT_DEVICE=0;/IS_SLOT_DEVICE=0;/g' AnyKernel3/anykernel.sh
-          cd AnyKernel3 && zip -r9 ../gta4xlwifi-KSUN-lineage23.2.zip *
+          ./magiskboot repack boot.img new-boot.img
+          printf "SEANDROIDENFORCE" >> new-boot.img
+          mv new-boot.img boot.img
+          tar -H ustar -cvf ../gta4xlwifi-KSUN-boot.tar boot.img
+          mv boot.img ../gta4xlwifi-KSUN-boot.img
 
       - name: Artifact olarak yukle
         uses: actions/upload-artifact@v4
         with:
-          name: gta4xlwifi-KSUN-lineage23.2
-          path: gta4xlwifi-KSUN-lineage23.2.zip
+          name: gta4xlwifi-KSUN-boot
+          path: |
+            gta4xlwifi-KSUN-boot.tar
+            gta4xlwifi-KSUN-boot.img
